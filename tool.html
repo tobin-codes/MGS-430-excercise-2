@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automation pilot calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+      color: #1d332f;
+      background: #f5f6f2;
+      --ink: #193e36;
+      --muted: #53665e;
+      --line: #d7e0d8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(1060px, 100%); margin: 0 auto; padding: clamp(32px, 6vw, 80px) 24px 48px; }
+    header { margin-bottom: 30px; }
+    h1, h2, p, dl, dd { margin: 0; }
+    h1 { color: var(--ink); font-size: clamp(32px, 5vw, 54px); letter-spacing: -.045em; line-height: 1.04; }
+    header p { color: var(--muted); margin-top: 14px; line-height: 1.55; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: 18px; padding: clamp(22px, 3vw, 36px); }
+    form { background: white; }
+    h2 { font-size: 23px; letter-spacing: -.03em; }
+    .format { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .fields { display: grid; gap: 20px; margin: 24px 0; }
+    label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 7px; line-height: 1.4; }
+    .control { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #a5b7ac; border-radius: 8px; background: #fcfdfb; }
+    .control:focus-within { outline: 3px solid #2f775e; outline-offset: 2px; }
+    input { width: 100%; min-width: 0; padding: 10px 0; background: transparent; color: var(--ink); border: 0; outline: none; font: inherit; font-variant-numeric: tabular-nums; }
+    .unit { color: var(--muted); }
+    button { width: 100%; padding: 13px 18px; border: 0; border-radius: 8px; background: var(--ink); color: white; cursor: pointer; font: inherit; font-weight: 650; }
+    button:hover { background: #275849; }
+    button:focus-visible { outline: 3px solid #31865f; outline-offset: 3px; }
+    .results { background: #eaf0e6; border-color: #ccdacb; }
+    .status { display: inline-flex; align-items: center; gap: 8px; margin: 22px 0; padding: 7px 12px; border-radius: 20px; background: #d2e7d6; color: #205338; font-size: 14px; font-weight: 700; }
+    .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status[data-level="even"] { color: #414f52; background: #dce4e3; }
+    .status[data-level="below"] { color: #74391b; background: #f5dfcf; }
+    .metric { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 16px 0; border-top: 1px solid #c4d3c4; }
+    dt { font-size: 15px; line-height: 1.45; }
+    dd { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+    .total { display: block; padding-bottom: 0; }
+    .total dd { margin-top: 5px; text-align: left; color: var(--ink); font-size: clamp(30px, 4vw, 48px); letter-spacing: -.045em; }
+    .note, .pending { margin-top: 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .pending { font-weight: 600; color: #6c4b22; }
+    @media (max-width: 720px) {
+      main { padding-inline: 16px; }
+      .layout { grid-template-columns: 1fr; gap: 16px; }
+    }
+    @media (forced-colors: active) {
+      button { border: 1px solid ButtonText; }
+      .status { border: 1px solid; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Automation pilot calculator</h1>
+      <p>Estimate how much ticket handling cost the pilot could save and whether it covers its monthly cost.</p>
+    </header>
+    <div class="layout">
+      <form id="scenario" class="panel" novalidate>
+        <h2>Scenario inputs</h2>
+        <p class="format" id="input-format">Use digits without commas, currency signs, or percent signs. Enter a whole ticket count and use up to two decimal places for percentages and dollar amounts. Each field allows up to 16 characters.</p>
+        <div class="fields">
+          <div>
+            <label for="volume">Monthly ticket volume</label>
+            <div class="control"><input id="volume" type="text" maxlength="16" aria-describedby="input-format" inputmode="numeric" value="18000" required></div>
+          </div>
+          <div>
+            <label for="eligible">Share of all tickets eligible for automation</label>
+            <div class="control"><input id="eligible" type="text" maxlength="16" aria-describedby="input-format" inputmode="decimal" value="22.4" aria-label="Share of all tickets eligible for automation, percent" required><span class="unit" aria-hidden="true">%</span></div>
+          </div>
+          <div>
+            <label for="resolved">Share of eligible tickets the pilot could resolve</label>
+            <div class="control"><input id="resolved" type="text" maxlength="16" aria-describedby="input-format" inputmode="decimal" value="70" aria-label="Share of eligible tickets the pilot could resolve, percent" required><span class="unit" aria-hidden="true">%</span></div>
+          </div>
+          <div>
+            <label for="saved">Handling cost saved per resolved ticket</label>
+            <div class="control"><span class="unit" aria-hidden="true">$</span><input id="saved" type="text" maxlength="16" aria-describedby="input-format" inputmode="decimal" value="7.50" aria-label="Handling cost saved per resolved ticket, US dollars" required></div>
+          </div>
+          <div>
+            <label for="cost">Monthly pilot cost</label>
+            <div class="control"><span class="unit" aria-hidden="true">$</span><input id="cost" type="text" maxlength="16" aria-describedby="input-format" inputmode="decimal" value="7000" aria-label="Monthly pilot cost, US dollars" required></div>
+          </div>
+        </div>
+        <button type="submit">Calculate savings</button>
+      </form>
+      <section class="panel results" aria-labelledby="results-title">
+        <h2 id="results-title">Monthly results</h2>
+        <noscript><p class="note">Enable JavaScript in your browser and reload this file to calculate monthly savings.</p></noscript>
+        <div aria-live="polite" aria-atomic="true">
+          <div id="calculated" hidden>
+            <p class="status" id="status"></p>
+            <dl>
+              <div class="metric"><dt>Estimated automated resolutions</dt><dd id="resolutions"></dd></div>
+              <div class="metric"><dt>Gross savings</dt><dd id="gross"></dd></div>
+              <div class="metric total"><dt>Net savings</dt><dd id="net"></dd></div>
+            </dl>
+            <p class="note">Resolutions are a monthly average, so the estimate can include a fraction of a ticket. Savings assume each automated resolution actually avoids the handling cost you entered.</p>
+            <p class="note">Gross savings use the full resolution estimate and round to the nearest cent, with half cents rounded up. Net savings subtract the monthly pilot cost from that amount.</p>
+          </div>
+          <p class="pending" id="pending" hidden>Calculate again to see results for these inputs.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const byId = id => document.getElementById(id);
+    const form = byId('scenario');
+    const whole = new Intl.NumberFormat('en-US');
+    const inputs = [...form.querySelectorAll('input')];
+    function validationMessage(input) {
+      const value = input.value;
+      if (!value) return 'Enter a value for this field.';
+      if (value.length > input.maxLength) return 'Use at most ' + input.maxLength + ' characters.';
+      if (input.id === 'volume') {
+        if (!/^\d+$/.test(value)) return 'Enter a whole ticket count using digits only.';
+        if (Number(value) > Number.MAX_SAFE_INTEGER) return 'Enter at most 9,007,199,254,740,991 tickets.';
+        return '';
+      }
+      if (!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) {
+        return 'Enter a nonnegative decimal amount with at most two decimal places.';
+      }
+      if ((input.id === 'eligible' || input.id === 'resolved') && Number(value) > 100) {
+        return 'Enter a percentage from 0 to 100.';
+      }
+      return '';
+    }
+    function scaledInput(id, places) {
+      const [integer, fraction = ''] = byId(id).value.split('.');
+      return BigInt((integer || '0') + fraction.padEnd(places, '0'));
+    }
+    function hideResults() {
+      byId('calculated').hidden = true;
+      byId('pending').hidden = false;
+    }
+    function money(cents) {
+      const magnitude = cents < 0n ? -cents : cents;
+      return (cents < 0n ? '-$' : '$') + whole.format(magnitude / 100n) +
+        '.' + String(magnitude % 100n).padStart(2, '0');
+    }
+    function calculate() {
+      for (const input of inputs) input.setCustomValidity(validationMessage(input));
+      if (!form.reportValidity()) {
+        hideResults();
+        return;
+      }
+      // Two percentages in hundredths of a percent yield a scale of 10^8.
+      const scale = 100000000n;
+      const tickets = scaledInput('volume', 0) * scaledInput('eligible', 2) * scaledInput('resolved', 2);
+      const fraction = String(tickets % scale).padStart(8, '0').replace(/0+$/, '');
+      const gross = (tickets * scaledInput('saved', 2) + scale / 2n) / scale;
+      const net = gross - scaledInput('cost', 2);
+      byId('resolutions').textContent = whole.format(tickets / scale) + (fraction ? '.' + fraction : '');
+      byId('gross').textContent = money(gross);
+      byId('net').textContent = money(net);
+      const status = byId('status');
+      const level = net > 0n ? 'above' : net < 0n ? 'below' : 'even';
+      status.dataset.level = level;
+      status.textContent = { above: 'Above break-even', even: 'At break-even', below: 'Below break-even' }[level];
+      byId('pending').hidden = true;
+      byId('calculated').hidden = false;
+    }
+    form.addEventListener('input', event => {
+      event.target.setCustomValidity('');
+      hideResults();
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      calculate();
+    });
+    calculate();
+  </script>
+</body>
+</html>
